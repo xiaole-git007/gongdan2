@@ -20,16 +20,13 @@ def mel(x):
 
 
 def parse(b):
-    with wave.open(io.BytesIO(b)) as a:
-        n = a.getnchannels()
-        if (
-            a.getframerate() != 16000
-            or a.getsampwidth() != 2
-            or a.getnframes() != 160000
-        ):
-            raise ValueError("WAV format")
-        x = np.frombuffer(a.readframes(160000), "<i2").reshape(160000, n)[:, 0].copy()
-    return x, n
+    from scipy.io import wavfile
+
+    rate, pcm = wavfile.read(io.BytesIO(b))
+    if rate != 16000 or pcm.dtype != np.int16 or len(pcm) != 160000:
+        raise ValueError("WAV format")
+    samples = pcm.reshape(160000, -1)
+    return samples[:, 0].copy(), samples.shape[1]
 
 
 def ingest(d):
