@@ -22,7 +22,7 @@ def golden(d):
         g=r['ground_truth'];y=g.get('y',int(bool(g.get('boxes'))))
         r['input_path']=r['input_path'].replace(chr(92),'/')
         if d=='D01':
-            b=g['boxes'];n=1 if not b else 3 if min((i[2]-i[0])*(i[3]-i[1]) for i in b)<500 else 4 if {3,4}<=set(i[4] for i in b) else 2
+            b=g['boxes'];n=1 if not b else 3 if min((i[2]-i[0])*(i[3]-i[1]) for i in b)<750 else 4 if {3,4}<=set(i[4] for i in b) else 2
         if d=='D02':n=5 if not y else 7 if np.mean(np.asarray(Image.open(g['mask']))>0)<.002 else 6
         if d=='D03':n=8 if not y else 9
         if d=='D04':n=11+y
@@ -39,3 +39,4 @@ def save():
     dump(G/'versions/v1.0.json',dict(count=len(pool),sha256=hashlib.sha256(p.read_bytes()).hexdigest(),origin='work order 01, fixed test splits',status='candidate'))
     print(Counter(r['scenario'] for r in pool))
 if __name__=='__main__':save()
+
