@@ -16,14 +16,14 @@ computed:{
  total(){return this.keys.reduce((n,k)=>n+this.cat.data[k].total,0)},size(){return this.keys.reduce((n,k)=>n+this.cat.data[k].size,0)},
  verified(){return Object.values(this.cat.reviews).filter(x=>x.verdict==='已核验').length},
  runs(){return this.cat.runs.filter(x=>x.dataset_id===this.d)},
- filtered(){return (this.run?.items||[]).filter(x=>this.filter==='全部'||(this.filter==='待核验'?this.cat.reviews[x.case_id]?.verdict!=='已核验':this.filter==='问题样本'?x.error:x.error===this.filter))},
+ filtered(){return (this.run?.items||[]).filter(x=>this.filter==='全部'||(this.filter==='抽检队列'?this.cat.queue.includes(x.case_id)&&this.cat.reviews[x.case_id]?.verdict!=='已核验':this.filter==='待核验'?this.cat.reviews[x.case_id]?.verdict!=='已核验':this.filter==='问题样本'?x.error:x.error===this.filter))},
  audio(){return this.d>'D03'},url(){return '/api/evidence/'+this.tid+'/'+this.cid+'/'},
  truth(){return this.d==='D01'?this.r.ground_truth.boxes.length+' 框':this.r.expected_output.y?'NG':'OK'},
  actual(){return this.d==='D01'?this.r.matches.length+' 框':this.r.pred?'NG':'OK'}
 },
 methods:{
  fmt(x){return x==null?'—':x.toFixed(4)},primary(k){return k==='D05'?'AUROC':this.mainMetrics[k][0]},
- base(k){return this.cat.runs.filter(x=>x.dataset_id===k&&x.status==='completed'&&x.requested===this.cat.data[k].size)[0]},
+ base(k){return this.cat.runs.filter(x=>x.dataset_id===k&&x.status==='completed'&&x.selection_sha256===this.cat.data[k].selection)[0]},
  async go(i){await this.choose(this.d,i)},
  async choose(k,i){
    this.p=i;this.d=k;this.th='';this.msg='';this.run=this.r=null;window.scrollTo(0,0)
@@ -54,7 +54,7 @@ methods:{
    }catch(e){this.msg=e.message}finally{this.busy=false}
  },
  async save(){
-   try{await get('tasks/'+this.tid+'/review/'+this.cid,{reviewer:this.reviewer,note:this.note,verdict:this.verdict});this.cat=await get('catalog');this.msg='已记录核验意见';this.note='';if(this.filter==='待核验')this.pick(this.filtered[0]?.case_id)}catch(e){this.msg=e.message}
+   try{await get('tasks/'+this.tid+'/review/'+this.cid,{reviewer:this.reviewer,note:this.note,verdict:this.verdict});this.cat=await get('catalog');this.msg='已记录核验意见';this.note='';if(['待核验','抽检队列'].includes(this.filter))this.pick(this.filtered[0]?.case_id)}catch(e){this.msg=e.message}
  },
  async replay(){this.msg='正在复算…';let x=await get('tasks/'+this.tid+'/replay');this.msg=JSON.stringify(x)===JSON.stringify(this.run.metrics)?'复算一致 · 已核对保存的预测':'指标有差异，请查看实验版本'}
 },async mounted(){this.cat=await get('catalog');await this.go([1,2,3,4].includes(+location.search.slice(3))?Number(location.search.slice(3))-1:0)}

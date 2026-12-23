@@ -44,14 +44,15 @@ def catalog():
         if not (D/(d+'.json')).exists():continue
         data=cases(d)
         labels=Counter(str(k[4]) for a in data for k in a['ground_truth'].get('boxes',[])) if d=='D01' else Counter(a['ground_truth']['type'] for a in data)
-        out[d]=dict(**c,total=len(data),labels=labels,splits=Counter(a['split'] for a in data),ready=(Path('models')/c['file']).exists(),size=len(golden(d)))
+        out[d]=dict(selection=hashlib.sha256("|".join(a["case_id"] for a in golden(d)).encode()).hexdigest(),**c,total=len(data),labels=labels,splits=Counter(a['split'] for a in data),ready=(Path('models')/c['file']).exists(),size=len(golden(d)))
     runs=[]
     for f in E.glob('*/run.json'):
         try:runs.append(read(f))
         except (ValueError,OSError):pass
     with db() as con:
         reviews={c:json.loads(v) for c,v in con.execute("select ref,detail from events where kind='review' order by rowid")}
-    return dict(data=out,runs=sorted(runs,key=lambda r:r['started'],reverse=True),reviews=reviews)
+    queue=G/'review/sample20.json'
+    return dict(queue=read(queue) if queue.exists() else [],data=out,runs=sorted(runs,key=lambda r:r['started'],reverse=True),reviews=reviews)
 class Task(BaseModel):
     dataset_id:str
     model_version:str
@@ -105,5 +106,18 @@ def review(t,c,v:Review):
 @app.get('/api/reviews')
 def history():
     with db() as con:return [dict(case_id=c,**json.loads(v)) for c,v in con.execute("select ref,detail from events where kind='review' order by rowid")]
+@app.get('/api/review.csv')
+def csv_review():
+    import io
+    out=io.StringIO()
+    writer=csv.writer(out)
+    writer.writerow(['case_id','time','reviewer','verdict','note','task','truth'])
+    for r in history():
+        writer.writerow(['\''+str(r[k]) if str(r[k]).lstrip().startswith(('=','+','-','@')) else str(r[k]) for k in ['case_id','time','reviewer','verdict','note','task','truth']])
+    return Response(out.getvalue().encode('utf-8-sig'),media_type='text/csv',headers={'Content-Disposition':'attachment; filename=human_review.csv'})
+@app.get('/api/delivery/{kind}')
+def delivery(kind:Literal['report','demo','tests']):
+    p=Path('reports')/dict(report='local/report.html',demo='demo/demo.mp4',tests='local/tests.json')[kind]
+    require(p.exists(),'报告尚未生成')
+    return FileResponse(p)
 app.mount('/',StaticFiles(directory='web',html=True))
-

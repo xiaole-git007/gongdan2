@@ -15,6 +15,10 @@ def golden(d):
             t=r['ground_truth']['template']
             normals.append(dict(r,case_id=r['case_id']+'_ref',input_path=t,ground_truth={'boxes':[]},source=r['source'].replace('.jpg','_temp.jpg')))
         pool=pool[:120]+normals
+    if d in ('D02','D03'):
+        risk=json.loads((D/(d+'-neighbors.json')).read_text('utf8'))
+        flagged={x['sample'] for x in risk if x['correlation']>=.995}
+        pool=[r for r in pool if r['case_id'] not in flagged]
     if d=='D03':
         pool=[r for y in [0,1] for r in [i for i in pool if i['ground_truth']['y']==y][:80]]
     if d=='D04':
@@ -45,5 +49,17 @@ def save():
     p=G/'manifest.jsonl'
     p.write_bytes(''.join(json.dumps(r,ensure_ascii=False)+'\n' for r in pool).encode())
     dump(G/'versions/v1.0.json',dict(count=len(pool),sha256=hashlib.sha256(p.read_bytes()).hexdigest(),origin='work order 01, fixed test splits',status='candidate'))
+    queue=[]
+    for d in sorted({a['dataset_id'] for a in pool}):
+        items=[r for r in pool if r['dataset_id']==d]
+        sub=G/d
+        sub.mkdir(exist_ok=True)
+        (sub/'cases.jsonl').write_text(''.join(json.dumps(r,ensure_ascii=False)+'\n' for r in items),'utf8')
+        random.Random(42).shuffle(items)
+        chosen=list({r['scenario']:r for r in items}.values())
+        queue.extend([r['case_id'] for r in (chosen+[i for i in items if i not in chosen])[:(len(items)+4)//5]])
+    (G/'review').mkdir(exist_ok=True)
+    dump(G/'review/sample20.json',queue)
+    (G/'versions/changelog.md').write_text('# v1.0 候选集\n首版保留来源标签。PCB 隔离来源组，D02、D03 排除与训练或验证集缩略图高度相关的候选。历史试跑不纳入本版。抽检队列按数据集向上取整并覆盖主场景。正式入库前需逐条人工签核。','utf8')
     print(Counter(r['scenario'] for r in pool))
 if __name__=='__main__':save()
