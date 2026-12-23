@@ -1,0 +1,13 @@
+torch==2.3.0
+torchvision==0.18.0
+numpy==1.26.4
+scipy==1.13.1
+Pillow==10.4.0
+scikit-learn==1.6.1
+opencv-python==4.10.0.84
+ultralytics==8.4.121
+PyYAML>=6,<7
+fastapi==0.128.8
+uvicorn==0.39.0
+httpx==0.28.1
+pydantic>=2.7,<3
