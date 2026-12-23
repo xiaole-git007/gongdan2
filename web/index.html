@@ -1,34 +1,309 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>工业质检 · MVP 验证中心</title><link rel="stylesheet" href="style.css">
-<body><div id="app" v-cloak>
-<aside><strong><i>Q</i> 质检实验室</strong><small>工作空间</small><button v-for="(n,i) in pages" :class="{on:i===p}" @click="go(i)"><span>{{['◫','▤','◎','◩'][i]}}</span>{{n}}</button><footer>工单 02<br>VER. 1.0 / MVP</footer></aside>
-<header>工业产品智能质检系统 <em> / </em> MVP 验证 <div class="right"><b>●</b> {{cat.data?'本地服务在线':'连接中'}}　 <a href="/docs" target="_blank">API 文档 ↗</a>　 <i>QC</i></div></header>
-<main v-if="cat.data"><div class="head"><h1>{{pages[p]}}</h1><span class="tag">黄金集 v1.0 · 待人工核验</span><span class="right" v-if="p===0">最近运行　{{cat.runs[0]?.started.slice(0,19).replace('T',' ')}}</span><button v-else @click="go(0)" class="right">返回总览</button></div>
-<p v-if="msg" role="status">{{msg}}</p>
-<template v-if="!p">
-<div class="grid"><article v-for="(v,i) in ['已接入数据集','入库样本','黄金测试候选','待核验样本']"><small>{{v}}</small><h2>{{[keys.length,total,size,size-verified][i].toLocaleString()}}</h2><span class="ghost">{{['▤','▧','◎','◇'][i]}}</span></article></div>
-<h3>验证流程</h3><div class="grid three"><article class="jump" v-for="(v,i) in ['数据准备','模型验证','评测分析']" @click="go(i+1)"><span class="num">0{{i+1}}</span><strong>{{v}}</strong><a class="right">进入 →</a><div class="muted">{{['原始归档 → 标签校验 → 固定划分','配置阈值 → 执行推理 → 对照标注','复算指标 → 错误归因 → 导出报告'][i]}}</div></article></div>
-<section><h3>基线实测 <small>最近完成的整批任务 · 各任务指标独立计算</small></h3><table><thead><tr><th>数据集 / 任务</th><th>模型</th><th>样本</th><th>主指标</th><th>召回率</th><th>问题样本</th><th>操作</th></tr></thead>
-<tr v-for="(x,k) in cat.data"><td><a @click="choose(k,1)">{{k}}　{{names[k]}}</a>　<small>{{k=='D05'?'选做':'必做'}}</small></td><td>{{x.name}}</td><td>{{base(k)?.success||'—'}}</td><td>{{primary(k)}}　<strong>{{fmt(base(k)?.metrics[primary(k)])}}</strong></td><td>{{fmt(base(k)?.metrics.recall)}}</td><td class="warn">{{base(k)?.badcases??'—'}}</td><td><a @click="choose(k,2)">验证</a>　<a @click="choose(k,3)">追溯 →</a></td></tr></table></section>
-</template>
-<template v-else><div class="tabs"><button v-for="k in keys" :class="{active:d===k}" @click="choose(k,p)">{{k}}　{{names[k]}}</button></div>
-<template v-if="p===1"><div class="grid two"><section><h3>数据目录　<small>{{info.total}} 条</small></h3><div class="tree">▣　datasets / raw / {{raw[d]}}<br>├─　{{d}}.json　·　样本索引<br>└─　split_v1.csv　·　冻结划分<br>▣　golden_test_set / manifest.jsonl<br>└─　{{info.size}} 条　·　版本 v1.0</div><p>{{formats[d]}}</p><button @click="go(2)">打开验证台 →</button></section>
-<section><h3>入库检查</h3><div class="line" v-for="(a,i) in ['原始文件','格式解析','标签对应','重复与损坏','固定划分','清单与版本']"><b>✓</b>　{{a}}<span class="right">{{['保留归档',formats[d].split(' · ')[0],'已解析源标签',d==='D03'?'已排除 64 条重复':'已检查文件及摘要','按工单 01 清单分配','v1.0'][i]}}</span></div></section>
-<section v-for="(values,i) in [info.splits,info.labels]"><h3>{{i?'标签分布':'划分统计'}} <small v-if="i&&d==='D01'">按框统计</small></h3><div class="bar" v-for="(n,k) in values"><label>{{i&&d==='D01'?classes[k]:k}}</label><div><div :style="{width:100*n/Math.max(...Object.values(values))+'%'}"></div></div><strong>{{n}}</strong></div></section></div></template>
-<template v-else>
-<section class="controls"><strong>{{info.name}}　<small>v0.2.0</small></strong><select v-model="tid" @change="open(tid)"><option v-for="x in runs" :value="x.task_id">{{x.task_id}} / {{x.requested}} 条 · {{x.status}}</option></select>
-<template v-if="p===2"><label>阈值 <input type="number" min="0" step=".01" v-model="th" :placeholder="fmt(base(d)?.threshold)"></label><button :disabled="busy||!r" @click="submit(false)">单条推理</button><button class="blue" :disabled="busy||!info.ready" @click="submit(true)">批量运行 · {{info.size}}</button></template>
-<template v-else-if="run"><button @click="replay">复算指标</button><a class="blue" :href="'/api/tasks/'+tid+'/report'">导出报告 ↓</a></template></section>
-<div class="muted">{{info.params}}　·　{{run?.seconds??'—'}} 秒　·　{{run?.started}}　·　成功 {{run?.success||0}} / 失败 {{run?.failures?.length||0}}</div>
-<template v-if="run?.items.length">
-<template v-if="p===3"><div class="grid"><article v-for="k in mainMetrics[d].filter(k=>run.metrics[k]!=null)"><small>{{k}}</small><h2>{{fmt(run.metrics[k])}}</h2></article></div>
-<details><summary>全部指标与实验参数　·　{{run.badcases}} 条问题记录</summary><pre>{{JSON.stringify({...run,items:undefined},null,2)}}</pre></details></template>
-<section><div class="controls"><strong>{{p===2?'样本对照':'错误追溯'}}</strong><select v-model="filter" @change="pick(filtered[0]?.case_id)"><option>全部</option><option>问题样本</option><option>待核验</option><option v-if="d==='D02'">定位偏差</option></select><select v-model="cid" @change="pick(cid)"><option v-for="x in filtered" :value="x.case_id">{{x.case_id}}　{{x.scenario}}　{{x.error||'匹配'}}</option></select><button @click="next(-1)">上一条</button><button @click="next(1)">下一条</button><small>{{filtered.length}} 条</small></div>
-<template v-if="r"><div v-if="audio" class="controls"><audio controls :src="url+'wav'"></audio> {{r.condition}}　·　16 kHz / 10 s　·　通道 1</div>
-<div class="grid" :class="audio?'two':'three'"><div class="panel" v-for="(v,i) in audio?['raw','pred']:['raw','gt','pred']"><div>{{audio?['波形 · 0–10 s','对数 Mel 频谱 · 低频在下'][i]:['原始输入','参考标签 · '+truth,'模型结果 · '+actual][i]}}</div><a :href="url+v" target="_blank"><img :src="url+v"></a></div></div>
-<div class="line">预期 <strong>{{truth}}</strong>　 /　实际 <strong>{{actual}}</strong>　 /　{{d==='D01'?'最高置信度':d==='D03'?'NG 概率':'异常分数'}} {{fmt(r.score)}}　 /　阈值 {{fmt(r.threshold)}}　 <span v-if="r.mask_iou!=null">Mask IoU {{fmt(r.mask_iou)}}　</span><span :class="r.error?'warn':'ok'">{{r.error||'匹配'}}</span></div>
-<p v-if="r.error">待验证假设　{{r.hypothesis}}</p>
-<small>{{r.source}}　→　{{r.dataset_version}}　→　{{run.model}} {{r.model_version}}　→　{{tid}}</small>
-<details><summary>标注、匹配与原始预测 JSON</summary><pre>{{JSON.stringify(r,null,2)}}</pre></details>
-<details><summary>人工核验　·　{{cat.reviews[cid]?.verdict||'待核验'}}</summary><div class="controls"><input v-model="reviewer" placeholder="核验人"><select v-model="verdict"><option>已核验</option><option>需修订</option></select><input class="note" v-model="note" placeholder="标签依据、归因或修订建议"><button @click="save">记录意见</button><a href="/api/reviews" target="_blank">查看历史</a></div></details>
-</template><p v-else>当前筛选下无记录</p></section></template><p v-else>{{run?.exception||run?.failures?.[0]||'等待任务结果'}}</p>
-</template></template><div class="foot">工单 02　 /　FastAPI 实测数据　·　黄金集候选及模型归因仍需人工复核</div></main></div><script src="vue.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>工业质检 · MVP 验证中心</title
+  ><link rel="stylesheet" href="style.css" />
+  <body>
+    <div id="app" v-cloak>
+      <aside>
+        <strong><i>Q</i> 质检实验室</strong><small>工作空间</small
+        ><button v-for="(n,i) in pages" :class="{on:i===p}" @click="go(i)">
+          <span>{{['◫','▤','◎','◩'][i]}}</span>{{n}}
+        </button>
+        <footer>工单 02<br />VER. 1.0 / MVP</footer>
+      </aside>
+      <header>
+        工业产品智能质检系统 <em> / </em> MVP 验证
+        <div class="right">
+          <b>●</b> {{cat.data?'本地服务在线':'连接中'}}　
+          <a href="/docs" target="_blank">API 文档 ↗</a>　 <i>QC</i>
+        </div>
+      </header>
+      <main v-if="cat.data">
+        <div class="head">
+          <h1>{{pages[p]}}</h1>
+          <span class="tag">黄金集 v1.0 · 待人工核验</span
+          ><span class="right" v-if="p===0"
+            >最近运行　{{cat.runs[0]?.started.slice(0,19).replace('T','
+            ')}}</span
+          ><button v-else @click="go(0)" class="right">返回总览</button>
+        </div>
+        <p v-if="msg" role="status">{{msg}}</p>
+        <template v-if="!p">
+          <div class="grid">
+            <article
+              v-for="(v,i) in ['已接入数据集','入库样本','黄金测试候选','待核验样本']"
+            >
+              <small>{{v}}</small>
+              <h2>
+                {{[keys.length,total,size,size-verified][i].toLocaleString()}}
+              </h2>
+              <span class="ghost">{{['▤','▧','◎','◇'][i]}}</span>
+            </article>
+          </div>
+          <h3>验证流程</h3>
+          <div class="grid three">
+            <article
+              class="jump"
+              v-for="(v,i) in ['数据准备','模型验证','评测分析']"
+              @click="go(i+1)"
+            >
+              <span class="num">0{{i+1}}</span><strong>{{v}}</strong
+              ><a class="right">进入 →</a>
+              <div class="muted">
+                {{['原始归档 → 标签校验 → 固定划分','配置阈值 → 执行推理 →
+                对照标注','复算指标 → 错误归因 → 导出报告'][i]}}
+              </div>
+            </article>
+          </div>
+          <section>
+            <h3>
+              基线实测 <small>最近完成的整批任务 · 各任务指标独立计算</small>
+            </h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>数据集 / 任务</th>
+                  <th>模型</th>
+                  <th>样本</th>
+                  <th>主指标</th>
+                  <th>召回率</th>
+                  <th>问题样本</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tr v-for="(x,k) in cat.data">
+                <td>
+                  <a @click="choose(k,1)">{{k}}　{{names[k]}}</a>　<small
+                    >{{k=='D05'?'选做':'必做'}}</small
+                  >
+                </td>
+                <td>{{x.name}}</td>
+                <td>{{base(k)?.success||'—'}}</td>
+                <td>
+                  {{primary(k)}}　<strong
+                    >{{fmt(base(k)?.metrics[primary(k)])}}</strong
+                  >
+                </td>
+                <td>{{fmt(base(k)?.metrics.recall)}}</td>
+                <td class="warn">{{base(k)?.badcases??'—'}}</td>
+                <td>
+                  <a @click="choose(k,2)">验证</a>　<a @click="choose(k,3)"
+                    >追溯 →</a
+                  >
+                </td>
+              </tr>
+            </table>
+          </section>
+          <div class="controls">
+            <a href="/api/delivery/report" target="_blank">交付报告 ↗</a
+            ><a href="/api/delivery/demo" target="_blank">演示视频 ↗</a
+            ><a href="/api/delivery/tests" target="_blank">26 项测试记录 ↗</a
+            ><a href="/api/review.csv">导出人工核验表 ↓</a>
+          </div>
+        </template>
+        <template v-else
+          ><div class="tabs">
+            <button
+              v-for="k in keys"
+              :class="{active:d===k}"
+              @click="choose(k,p)"
+            >
+              {{k}}　{{names[k]}}
+            </button>
+          </div>
+          <template v-if="p===1"
+            ><div class="grid two">
+              <section>
+                <h3>数据目录　<small>{{info.total}} 条</small></h3>
+                <div class="tree">
+                  ▣　datasets / raw / {{raw[d]}}<br />├─　{{d}}.json　·　样本索引<br />└─　split_v1.csv　·　冻结划分<br />▣　golden_test_set
+                  / manifest.jsonl<br />└─　{{info.size}} 条　·　版本 v1.0
+                </div>
+                <p>{{formats[d]}}</p>
+                <button @click="go(2)">打开验证台 →</button>
+              </section>
+              <section>
+                <h3>入库检查</h3>
+                <div
+                  class="line"
+                  v-for="(a,i) in ['原始文件','格式解析','标签对应','重复与损坏','固定划分','清单与版本']"
+                >
+                  <b>✓</b>　{{a}}<span class="right"
+                    >{{['保留归档',formats[d].split(' ·
+                    ')[0],'已解析源标签',d==='D03'?'已排除 64
+                    条重复':'已检查文件及摘要','按工单 01
+                    清单分配','v1.0'][i]}}</span
+                  >
+                </div>
+              </section>
+              <section v-for="(values,i) in [info.splits,info.labels]">
+                <h3>
+                  {{i?'标签分布':'划分统计'}}
+                  <small v-if="i&&d==='D01'">按框统计</small>
+                </h3>
+                <div class="bar" v-for="(n,k) in values">
+                  <label>{{i&&d==='D01'?classes[k]:k}}</label>
+                  <div>
+                    <div
+                      :style="{width:100*n/Math.max(...Object.values(values))+'%'}"
+                    ></div>
+                  </div>
+                  <strong>{{n}}</strong>
+                </div>
+              </section>
+            </div></template
+          >
+          <template v-else>
+            <section class="controls">
+              <strong>{{info.name}}　<small>v0.2.0</small></strong
+              ><select v-model="tid" @change="open(tid)">
+                <option v-for="x in runs" :value="x.task_id">
+                  {{x.task_id}} / {{x.requested}} 条 ·
+                  {{x.status}}{{x.selection_sha256!==info.selection&&x.requested>1?"
+                  · 历史集":""}}
+                </option>
+              </select>
+              <template v-if="p===2"
+                ><label
+                  >阈值
+                  <input
+                    type="number"
+                    min="0"
+                    step=".01"
+                    v-model="th"
+                    :placeholder="fmt(base(d)?.threshold)" /></label
+                ><button :disabled="busy||!r" @click="submit(false)">
+                  单条推理</button
+                ><button
+                  class="blue"
+                  :disabled="busy||!info.ready"
+                  @click="submit(true)"
+                >
+                  批量运行 · {{info.size}}
+                </button></template
+              >
+              <template v-else-if="run"
+                ><button @click="replay">复算指标</button
+                ><a class="blue" :href="'/api/tasks/'+tid+'/report'"
+                  >导出报告 ↓</a
+                ></template
+              >
+            </section>
+            <div class="muted">
+              {{info.params}}　·　{{run?.seconds??'—'}}
+              秒　·　{{run?.started}}　·　成功 {{run?.success||0}} / 失败
+              {{run?.failures?.length||0}}
+            </div>
+            <template v-if="run?.items.length">
+              <template v-if="p===3"
+                ><div class="grid">
+                  <article
+                    v-for="k in mainMetrics[d].filter(k=>run.metrics[k]!=null)"
+                  >
+                    <small>{{k}}</small>
+                    <h2>{{fmt(run.metrics[k])}}</h2>
+                  </article>
+                </div>
+                <details>
+                  <summary>
+                    全部指标与实验参数　·　{{run.badcases}} 条问题记录
+                  </summary>
+                  <pre>{{JSON.stringify({...run,items:undefined},null,2)}}</pre>
+                </details></template
+              >
+              <section>
+                <div class="controls">
+                  <strong>{{p===2?'样本对照':'错误追溯'}}</strong
+                  ><select
+                    v-model="filter"
+                    @change="pick(filtered[0]?.case_id)"
+                  >
+                    <option>全部</option>
+                    <option>问题样本</option>
+                    <option>抽检队列</option>
+                    <option>待核验</option>
+                    <option v-if="d==='D02'">定位偏差</option></select
+                  ><select v-model="cid" @change="pick(cid)">
+                    <option v-for="x in filtered" :value="x.case_id">
+                      {{x.case_id}}　{{x.scenario}}　{{x.error||'匹配'}}
+                    </option></select
+                  ><button @click="next(-1)">上一条</button
+                  ><button @click="next(1)">下一条</button
+                  ><small>{{filtered.length}} 条</small>
+                </div>
+                <template v-if="r"
+                  ><div v-if="audio" class="controls">
+                    <audio controls :src="url+'wav'"></audio>
+                    {{r.condition}}　·　16 kHz / 10 s　·　通道 1
+                  </div>
+                  <div class="grid" :class="audio?'two':'three'">
+                    <div
+                      class="panel"
+                      v-for="(v,i) in audio?['raw','pred']:['raw','gt','pred']"
+                    >
+                      <div>
+                        {{audio?['波形 · 0–10 s','对数 Mel 频谱 ·
+                        低频在下'][i]:['原始输入','参考标签 · '+truth,'模型结果
+                        · '+actual][i]}}
+                      </div>
+                      <a :href="url+v" target="_blank"><img :src="url+v" /></a>
+                    </div>
+                  </div>
+                  <div class="line">
+                    预期 <strong>{{truth}}</strong>　 /　实际
+                    <strong>{{actual}}</strong>　
+                    /　{{d==='D01'?'最高置信度':d==='D03'?'NG 概率':'异常分数'}}
+                    {{fmt(r.score)}}　 /　阈值 {{fmt(r.threshold)}}　
+                    <span v-if="r.mask_iou!=null"
+                      >Mask IoU {{fmt(r.mask_iou)}}　</span
+                    ><span :class="r.error?'warn':'ok'"
+                      >{{r.error||'匹配'}}</span
+                    >
+                  </div>
+                  <p v-if="r.error">待验证假设　{{r.hypothesis}}</p>
+                  <small
+                    >{{r.source}}　→　{{r.dataset_version}}　→　{{run.model}}
+                    {{r.model_version}}　→　{{tid}}</small
+                  >
+                  <details>
+                    <summary>标注、匹配与原始预测 JSON</summary>
+                    <pre>{{JSON.stringify(r,null,2)}}</pre>
+                  </details>
+                  <details>
+                    <summary>
+                      人工核验　·　{{cat.reviews[cid]?.verdict||'待核验'}}
+                    </summary>
+                    <div class="controls">
+                      <input v-model="reviewer" placeholder="核验人" /><select
+                        v-model="verdict"
+                      >
+                        <option>已核验</option>
+                        <option>需修订</option></select
+                      ><input
+                        class="note"
+                        v-model="note"
+                        placeholder="标签依据、归因或修订建议"
+                      /><button @click="save">记录意见</button
+                      ><a href="/api/reviews" target="_blank">查看历史</a
+                      ><a href="/api/review.csv">导出核验表</a>
+                    </div>
+                  </details>
+                </template>
+                <p v-else>当前筛选下无记录</p>
+              </section></template
+            >
+            <p v-else>{{run?.exception||run?.failures?.[0]||'等待任务结果'}}</p>
+          </template></template
+        >
+        <div class="foot">
+          工单 02　 /　FastAPI 实测数据　·　黄金集候选及模型归因仍需人工复核
+        </div>
+      </main>
+    </div>
+    <script src="vue.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
