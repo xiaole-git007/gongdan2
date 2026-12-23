@@ -120,13 +120,14 @@ def scan(src):
                     raise ValueError("CRC mismatch")
             else:
                 raw = z.read(files[0])
-            with wave.open(io.BytesIO(raw)) as wav:
-                audio[d] = dict(
-                    channels=wav.getnchannels(),
-                    hz=wav.getframerate(),
-                    frames=wav.getnframes(),
-                    sample_bytes=wav.getsampwidth(),
-                )
+            from scipy.io import wavfile
+            rate, pcm = wavfile.read(io.BytesIO(raw))
+            audio[d] = dict(
+                channels=1 if pcm.ndim == 1 else pcm.shape[1],
+                hz=rate,
+                frames=len(pcm),
+                sample_bytes=pcm.itemsize,
+            )
     return sorted(rows), boxes, audio
 
 
