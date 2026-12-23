@@ -31,7 +31,7 @@ def detection(rows):
     return dict(mAP50=float(np.mean(scores)) if scores else None,precision=hits/max(1,hits+fp),recall=hits/max(1,hits+miss),F1=2*hits/max(1,2*hits+fp+miss),TP=hits,FP=fp,FN=miss,**out)
 def mask(r):
     p=r['ground_truth'].get('mask')
-    return cv2.resize(cv2.imread(p,0),(128,128),interpolation=cv2.INTER_NEAREST)>0 if p else np.zeros((128,128),bool)
+    return cv2.resize(cv2.imread(p,0),(128,128),interpolation=cv2.INTER_NEAREST).squeeze()>0 if p else np.zeros((128,128),bool)
 def pro(gt,heat):
     # Weight each connected component equally. Collapse ties before integration.
     weights=np.zeros_like(heat,dtype=float)
