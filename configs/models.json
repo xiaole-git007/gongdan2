@@ -1,0 +1,7 @@
+{
+ "D01":{"name":"YOLO11n","file":"pcb.pt","threshold":0.25,"params":"640 px · 18 epochs · NMS 0.7 · AP floor 0.001"},
+ "D02":{"name":"PatchCore Lite","file":"D02.npz","params":"ResNet18 L2+L3 · 10k random patches · 1NN · 128²"},
+ "D03":{"name":"ResNet18","file":"D03.npz","threshold":0.5,"params":"224 px · frozen backbone · logistic C=0.5"},
+ "D04":{"name":"Mel CNN-AE","file":"sound.pt","params":"16 kHz · FFT512 · 64 mel · 496 frames · 8 epochs"},
+ "D05":{"name":"Mel CNN-AE","file":"sound.pt","params":"D04 frozen · no D05 fine-tuning"}
+}
