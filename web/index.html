@@ -26,8 +26,7 @@
           <h1>{{pages[p]}}</h1>
           <span class="tag">黄金集 v1.0 · 待人工核验</span
           ><span class="right" v-if="p===0"
-            >最近运行　{{cat.runs[0]?.started.slice(0,19).replace('T','
-            ')}}</span
+            >最近运行　{{cat.runs[0]?.started.slice(0,19).replace('T',' ')}}</span
           ><button v-else @click="go(0)" class="right">返回总览</button>
         </div>
         <p v-if="msg" role="status">{{msg}}</p>
@@ -53,8 +52,7 @@
               <span class="num">0{{i+1}}</span><strong>{{v}}</strong
               ><a class="right">进入 →</a>
               <div class="muted">
-                {{['原始归档 → 标签校验 → 固定划分','配置阈值 → 执行推理 →
-                对照标注','复算指标 → 错误归因 → 导出报告'][i]}}
+                {{['原始归档 → 标签校验 → 固定划分','配置阈值 → 执行推理 → 对照标注','复算指标 → 错误归因 → 导出报告'][i]}}
               </div>
             </article>
           </div>
@@ -132,10 +130,7 @@
                   v-for="(a,i) in ['原始文件','格式解析','标签对应','重复与损坏','固定划分','清单与版本']"
                 >
                   <b>✓</b>　{{a}}<span class="right"
-                    >{{['保留归档',formats[d].split(' ·
-                    ')[0],'已解析源标签',d==='D03'?'已排除 64
-                    条重复':'已检查文件及摘要','按工单 01
-                    清单分配','v1.0'][i]}}</span
+                    >{{['保留归档',formats[d].split(' · ')[0],'已解析源标签',d==='D03'?'已排除 64 条重复':'已检查文件及摘要','按工单 01 清单分配','v1.0'][i]}}</span
                   >
                 </div>
               </section>
@@ -162,8 +157,7 @@
               ><select v-model="tid" @change="open(tid)">
                 <option v-for="x in runs" :value="x.task_id">
                   {{x.task_id}} / {{x.requested}} 条 ·
-                  {{x.status}}{{x.selection_sha256!==info.selection&&x.requested>1?"
-                  · 历史集":""}}
+                  {{x.status}}{{x.selection_sha256!==info.selection&&x.requested>1?" · 历史集":""}}
                 </option>
               </select>
               <template v-if="p===2"
@@ -245,9 +239,7 @@
                       v-for="(v,i) in audio?['raw','pred']:['raw','gt','pred']"
                     >
                       <div>
-                        {{audio?['波形 · 0–10 s','对数 Mel 频谱 ·
-                        低频在下'][i]:['原始输入','参考标签 · '+truth,'模型结果
-                        · '+actual][i]}}
+                        {{audio?['波形 · 0–10 s','对数 Mel 频谱 · 低频在下'][i]:['原始输入','参考标签 · '+truth,'模型结果 · '+actual][i]}}
                       </div>
                       <a :href="url+v" target="_blank"><img :src="url+v" /></a>
                     </div>
