@@ -66,6 +66,8 @@ def run(d,items,threshold=None,tid=None):
     start=time.perf_counter()
     c=cfg[d]
     meta=dict(task_id=tid,dataset_id=d,started=now(),requested=len(items),model=c['name'],model_version='v0.2.0',dataset_version='v1.0',params=c['params'],status='running')
+    meta['selection_sha256']=hashlib.sha256('|'.join(r['case_id'] for r in items).encode()).hexdigest()
+    if d in ('D02','D03'):meta['backbone_sha256']=checksum('models/resnet18.pth')
     def save():dump(folder/'run.json',meta)
     save();res=[];failed=[]
     try:

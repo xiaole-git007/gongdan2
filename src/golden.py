@@ -7,6 +7,9 @@ def golden(d):
     pool=[r for r in cases(d) if r['split'].endswith('test')]
     random.Random(42).shuffle(pool)
     if d=='D01':
+        seen_groups={r['source'].split('/')[0] for r in cases(d) if r['split']!='test'}
+        pool=[r for r in pool if r['source'].split('/')[0] not in seen_groups]
+        assert len(pool)>=140
         normals=[]
         for r in pool[120:140]:
             t=r['ground_truth']['template']
@@ -22,11 +25,16 @@ def golden(d):
         g=r['ground_truth'];y=g.get('y',int(bool(g.get('boxes'))))
         r['input_path']=r['input_path'].replace(chr(92),'/')
         if d=='D01':
+            if 'template' in g:r['source']=r['source'].replace('.jpg','_test.jpg')
             b=g['boxes'];n=1 if not b else 3 if min((i[2]-i[0])*(i[3]-i[1]) for i in b)<750 else 4 if {3,4}<=set(i[4] for i in b) else 2
         if d=='D02':n=5 if not y else 7 if np.mean(np.asarray(Image.open(g['mask']))>0)<.002 else 6
         if d=='D03':n=8 if not y else 9
         if d=='D04':n=11+y
         if d=='D05':n=15 if r['split']=='source_test' else 16
+        r['secondary']=[]
+        if d=='D03' and y:r['secondary']=['GT10_pending_severity']
+        if d=='D04':r['secondary']=['GT13_0dB']+(['GT14_pending_severity'] if y else [])
+        if d=='D05':r['secondary']=['GT15_domain','GT16_section']
         r.update(scenario='GT%02d'%n,difficulty='hard' if n in [3,4,7,16] else 'standard',
             task_type=tasks[int(d[-1])-1],dataset_version='v1.0',review_status='source_label_pending_review',
             expected_output={'y':y,'criterion':'class + IoU >= 0.5' if d=='D01' else 'predicted label == ground truth'})
@@ -39,4 +47,3 @@ def save():
     dump(G/'versions/v1.0.json',dict(count=len(pool),sha256=hashlib.sha256(p.read_bytes()).hexdigest(),origin='work order 01, fixed test splits',status='candidate'))
     print(Counter(r['scenario'] for r in pool))
 if __name__=='__main__':save()
-
