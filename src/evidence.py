@@ -20,7 +20,7 @@ def image(r,view):
             cv2.putText(a,str(b[4])+(' %.2f'%b[5] if len(b)>5 else ''),(x,max(14,y-4)),0,.47,c,2)
     elif r['dataset_id']=='D02':
         if view=='gt':
-            if 'mask' in g:a[cv2.imread(g['mask'],0)>0]=(55,230,44)
+            if 'mask' in g:a[cv2.imread(g['mask'],0).squeeze()>0]=(55,230,44)
         else:
             h=np.load(r['heat'])
             col=cv2.applyColorMap(cv2.resize((h/max(h.max(),1e-8)*255).astype('uint8'),a.shape[:2][::-1]),cv2.COLORMAP_JET)

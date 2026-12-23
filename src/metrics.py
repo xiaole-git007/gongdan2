@@ -31,7 +31,20 @@ def detection(rows):
     return dict(mAP50=float(np.mean(scores)) if scores else None,precision=hits/max(1,hits+fp),recall=hits/max(1,hits+miss),F1=2*hits/max(1,2*hits+fp+miss),TP=hits,FP=fp,FN=miss,**out)
 def mask(r):
     p=r['ground_truth'].get('mask')
-    return cv2.resize(cv2.imread(p,0),(128,128),interpolation=cv2.INTER_NEAREST)>0 if p else np.zeros((128,128),bool)
+    return cv2.resize(cv2.imread(p,0),(128,128),interpolation=cv2.INTER_NEAREST).squeeze()>0 if p else np.zeros((128,128),bool)
+def pro(gt,heat):
+    # Weight each connected component equally. Collapse ties before integration.
+    weights=np.zeros_like(heat,dtype=float)
+    for a,w in zip(gt,weights):
+        count,idx=cv2.connectedComponents(a.astype('uint8'),connectivity=8)
+        sizes=np.bincount(idx.ravel())
+        w[a]=1/sizes[idx[a]]
+    order=np.argsort(-heat.ravel())
+    edge=np.r_[np.diff(heat.ravel()[order])!=0,True]
+    fp=np.r_[0,np.cumsum(~gt.ravel()[order])[edge]/(~gt).sum()]
+    tp=np.r_[0,np.cumsum(weights.ravel()[order])[edge]/weights.sum()]
+    keep=fp<=.3
+    return float(np.trapz(np.r_[tp[keep],np.interp(.3,fp,tp)],np.r_[fp[keep],.3])/.3)
 def metrics(rows):
     if not rows:return {}
     d=rows[0]['dataset_id']
@@ -43,8 +56,11 @@ def metrics(rows):
     if d=='D02':
         gt=np.stack([mask(a) for a in rows])
         heat=np.stack([np.load(a['heat']) for a in rows])
-        if gt.any():out['pixel_AUROC']=float(roc_auc_score(gt.ravel(),heat.ravel()))
+        if gt.any():out['AUPRO']=pro(gt,heat);out['pixel_AUROC']=float(roc_auc_score(gt.ravel(),heat.ravel()))
     if d=='D05' and len(set(a['condition'] for a in rows))>1:
+        for dom in ['source','target']:
+            subset=[a for a in rows if a['condition'].endswith(dom)]
+            if subset:out.update({dom+' '+k:v for k,v in metrics([dict(a,condition=dom) for a in subset]).items()})
         for c in sorted(set(a['condition'] for a in rows)):
             for k,v in metrics([a for a in rows if a['condition']==c]).items():
                 if k in ('AUROC','AUPRC','recall'):out[c+' '+k]=v

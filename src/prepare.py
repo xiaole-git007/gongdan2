@@ -6,7 +6,9 @@ D=Path('datasets')
 raw=D/'raw'
 def dump(path,data):
  path.parent.mkdir(exist_ok=True,parents=True)
- path.write_text(json.dumps(data,ensure_ascii=False,indent=1),'utf8')
+ tmp=path.with_suffix('.tmp')
+ tmp.write_text(json.dumps(data,ensure_ascii=False,indent=1),'utf8')
+ tmp.replace(path)
 def rows():
  p=D/'split_v1.csv'
  assert hashlib.sha256(p.read_bytes()).hexdigest()=='d692b9bf11afde7dc5de4c8126cb1a41e10f0c75576d9f4b393b8719d14cf698'
